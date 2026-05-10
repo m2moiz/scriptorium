@@ -16,7 +16,7 @@
 /inputs/*.png
 !/inputs/batman.png
 !/inputs/pikachu.jpg
-!/inputs/kim-possible.jpg
+!/inputs/shego.jpg
 
 # README hero GIFs (one per subject in the gallery)
 !/docs/screenshots/*.gif
