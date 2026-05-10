@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -15,6 +16,10 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import end_card  # noqa: E402
+
+
+def _have(module: str) -> bool:
+    return importlib.util.find_spec(module) is not None
 
 
 def _make_subject_image(size=(200, 300), color=(20, 20, 20), bg=(200, 200, 200)):
@@ -205,6 +210,7 @@ def test_align_to_panel_width_clamp_for_landscape():
     assert bw <= int(round(panel_w * 0.95)) + 2, f"width {bw} exceeded 0.95×panel_w clamp"
 
 
+@pytest.mark.skipif(not _have("rembg"), reason="rembg extra not installed")
 def test_remove_background_caches(tmp_path):
     """remove_background should cache its rembg output keyed by input path md5."""
     # Synthesize an input PNG (small to keep the test fast — rembg still loads
