@@ -2,7 +2,21 @@
 CARGO ?= cargo
 FIXTURE ?= circle
 
-.PHONY: verify build clean verify-real verify-real-smoke final-render lint mp4 mp4-bare gif ship
+.PHONY: verify build clean verify-real verify-real-smoke final-render lint mp4 mp4-bare gif ship ship-all
+
+# Subject selection. `make ship` defaults to batman; override with
+# `make ship SUBJECT=pikachu` or `make ship-all` to render every subject
+# that has an input under inputs/.
+SUBJECT ?= batman
+SUBJECT_INPUT := $(or $(wildcard inputs/$(SUBJECT).png),$(wildcard inputs/$(SUBJECT).jpg),$(wildcard inputs/$(SUBJECT).jpeg))
+SUBJECT_OUT := out/$(SUBJECT)
+
+# Per-subject backend override. Default is rembg (learned U2Net). Set
+# SHIP_BACKEND_<subject> := threshold to fall back to Otsu segmentation for
+# subjects where rembg fragments — kept as a per-subject knob rather than a
+# global flag because the right choice varies with input style (photo vs.
+# flat-colored vector art).
+SHIP_BACKEND := $(or $(SHIP_BACKEND_$(SUBJECT)),rembg)
 
 build:
 	$(CARGO) build
@@ -30,7 +44,7 @@ lint:
 	$(CARGO) fmt --check
 	$(CARGO) clippy --all-targets -- -D warnings
 
-# Phase 3: real-image preprocessor verification.
+# Real-image preprocessor smoke test.
 # Usage:
 #     make verify-real INPUT=inputs/signature.png
 #     make verify-real INPUT=foo.jpg BACKEND=birefnet PROMPT="the dog"
@@ -77,88 +91,109 @@ verify-real-smoke: build
 		--duration-s 5.0 --fps 30
 	@echo "verify-real-smoke: PASS — synthetic-circle pipeline end-to-end"
 
-# Phase 4: production-quality "ship" render at locked --n-coeffs 4096.
-# Distinct from `verify-real` (debug-quality, n_coeffs=2048, fast iteration).
-# Emits PNG frame sequence to out/frames/ + canonical last frame at out/final.png.
-# MP4/GIF encoding lives in plan 04-02. (OUTPUT-04)
+# Production-quality "ship" render at locked --n-coeffs 4096.
+# Per-subject output lives under out/$(SUBJECT)/; default SUBJECT=batman.
 final-render: build
-	@mkdir -p out/frames
-	uv run python -m preprocess inputs/batman.png --backend rembg \
-		--output out/coeffs.csv
+	@if [ -z "$(SUBJECT_INPUT)" ]; then \
+		echo "ERROR: no input file found for SUBJECT=$(SUBJECT) (tried inputs/$(SUBJECT).{png,jpg,jpeg})"; \
+		exit 1; \
+	fi
+	@mkdir -p $(SUBJECT_OUT)/frames
+	uv run python -m preprocess $(SUBJECT_INPUT) --backend $(SHIP_BACKEND) \
+		--output $(SUBJECT_OUT)/coeffs.csv
 	$(CARGO) build --release
 	./target/release/fourier-drawing \
-		--input out/coeffs.csv \
-		--output out/frames \
+		--input $(SUBJECT_OUT)/coeffs.csv \
+		--output $(SUBJECT_OUT)/frames \
 		--n-coeffs 4096 \
 		--duration-s 35.0 \
 		--fps 30 \
 		--width 1080
-	@cp out/frames/frame_1049.png out/final.png
-	@# CINEMA-09 hot-patch: clean (pre-finish) trace canvas for end_card.py
-	@# Without this, end_card's finish layer is applied on top of the
-	@# Rust-baked finish, producing a bbox-shaped double-finish halo during
-	@# the slide+materialize transition. Optional — falls back to final.png
-	@# if missing (e.g., for older renders or external coeff sources).
-	@if [ -f out/frames/final-clean.png ]; then \
-		cp out/frames/final-clean.png out/final-clean.png; \
-		echo "final-render: out/final.png + out/final-clean.png"; \
+	@cp $(SUBJECT_OUT)/frames/frame_1049.png $(SUBJECT_OUT)/final.png
+	@# Optional clean trace (no apparatus) for the slide+materialize end-card.
+	@# Without it, end_card.py falls back to final.png and the apparatus is
+	@# visible in the held frame — acceptable but slightly busier.
+	@if [ -f $(SUBJECT_OUT)/frames/final-clean.png ]; then \
+		cp $(SUBJECT_OUT)/frames/final-clean.png $(SUBJECT_OUT)/final-clean.png; \
+		echo "final-render: $(SUBJECT_OUT)/final.png + $(SUBJECT_OUT)/final-clean.png"; \
 	else \
-		echo "final-render: out/final.png"; \
+		echo "final-render: $(SUBJECT_OUT)/final.png"; \
 	fi
 
-# Phase 5 plan 03: production MP4 encode = main animation (35s) + spatially-
-# aligned end-card (2s) = 37s total. End-card on by default (CINEMA-05).
+# Production MP4 = main animation (35s) + spatially-aligned end-card (2s) = 37s.
 # Optional soundtrack: `make mp4 AUDIO=path/to.mp3` mixes audio with -shortest
 # and a 1s afade-out so the audio settles before the cut.
-# Encode profile (libx264 / yuv420p / +faststart / preset slow / CRF 18) is
-# locked per ROADMAP SC#1 and matches the Phase 4 mp4-bare target.
 mp4: final-render
-	@mkdir -p out/endcard-frames
+	@mkdir -p $(SUBJECT_OUT)/endcard-frames
 	@uv run --project scripts python scripts/end_card.py \
-		--original inputs/batman.png \
-		--render out/final.png \
-		--out out/endcard-frames \
+		--original $(SUBJECT_INPUT) \
+		--render $(SUBJECT_OUT)/final.png \
+		--out $(SUBJECT_OUT)/endcard-frames \
 		--frames 60 --fade-frames 15
-	@bash scripts/build_concat_list.sh out/frames out/endcard-frames > out/concat.txt
-	@ffmpeg -y -f concat -safe 0 -i out/concat.txt \
+	@bash scripts/build_concat_list.sh $(SUBJECT_OUT)/frames $(SUBJECT_OUT)/endcard-frames > $(SUBJECT_OUT)/concat.txt
+	@ffmpeg -y -f concat -safe 0 -i $(SUBJECT_OUT)/concat.txt \
 		$(if $(AUDIO),-i "$(AUDIO)" -af "afade=out:st=36:d=1" -shortest,) \
 		-vsync cfr -r 30 \
 		-c:v libx264 -pix_fmt yuv420p -movflags +faststart \
 		-preset slow -crf 18 -loglevel warning \
-		out/final.mp4
-	@bash scripts/ffprobe_assert.sh out/final.mp4
-	@echo "mp4: out/final.mp4 (35s main + 2s endcard = 37s)$(if $(AUDIO), with audio: $(AUDIO),)"
+		$(SUBJECT_OUT)/final.mp4
+	@bash scripts/ffprobe_assert.sh $(SUBJECT_OUT)/final.mp4
+	@echo "mp4: $(SUBJECT_OUT)/final.mp4 (35s main + 2s endcard = 37s)$(if $(AUDIO), with audio: $(AUDIO),)"
 
-# Phase 4 backward-compat: 35s main animation only (no end-card). Use this
-# when iterating on the renderer before reaching ship-ready aesthetics.
+# 35s main animation only, no end-card. Useful when iterating on the renderer
+# before reaching ship-ready aesthetics.
 mp4-bare: final-render
-	@ffmpeg -y -framerate 30 -i out/frames/frame_%04d.png \
+	@ffmpeg -y -framerate 30 -i $(SUBJECT_OUT)/frames/frame_%04d.png \
 		-c:v libx264 -pix_fmt yuv420p -movflags +faststart \
 		-preset slow -crf 18 -loglevel warning \
-		out/final-bare.mp4
-	@bash scripts/ffprobe_assert.sh out/final-bare.mp4
-	@echo "mp4-bare: out/final-bare.mp4 (35s, no endcard)"
+		$(SUBJECT_OUT)/final-bare.mp4
+	@bash scripts/ffprobe_assert.sh $(SUBJECT_OUT)/final-bare.mp4
+	@echo "mp4-bare: $(SUBJECT_OUT)/final-bare.mp4 (35s, no endcard)"
 
-# Phase 4 plan 02: README-bound GIF + 5MB size assertion (OUTPUT-02, OUTPUT-03).
-# gifski per-frame palette > ffmpeg single-palette quantization (locked).
+# README-bound GIF, 5MB-capped. gifski per-frame palette beats ffmpeg
+# single-palette quantization. Also copies to docs/screenshots/<subject>.gif
+# so the README always has a stable, committed filename.
+#
+# Quality ladder: 80 → 70 → 60. Batman fits at 80 (~4.7MB); subjects with more
+# visual complexity (Pikachu, Kim Possible) need lower quality to stay under
+# the 5MB README embed cap. Step down automatically until the size assertion
+# passes; bail if even quality 60 can't fit.
 gif: final-render
-	@# Quality 80 (not 90) per plan-04-02 fallback step 1: at 1080-frame Batman
-	@# render, --quality 90 produced a 6.4MB GIF (22% over 5MB cap). Quality 80
-	@# yields ~4.7MB and remains visually indistinguishable for the README hero.
-	@gifski --width 600 --fps 30 --quality 80 -o out/final.gif out/frames/*.png
-	@bash scripts/gif_size_check.sh out/final.gif
-	@echo "gif: out/final.gif"
+	@mkdir -p docs/screenshots
+	@for q in 80 70 60; do \
+		gifski --width 600 --fps 30 --quality $$q -o $(SUBJECT_OUT)/final.gif $(SUBJECT_OUT)/frames/*.png 2>/dev/null; \
+		bytes=$$(wc -c < $(SUBJECT_OUT)/final.gif | tr -d ' '); \
+		if [ "$$bytes" -le 5242880 ]; then \
+			echo "gif: $(SUBJECT_OUT)/final.gif ($$(du -h $(SUBJECT_OUT)/final.gif | cut -f1), gifski --quality $$q)"; \
+			cp $(SUBJECT_OUT)/final.gif docs/screenshots/$(SUBJECT).gif; \
+			echo "gif: also at docs/screenshots/$(SUBJECT).gif"; \
+			exit 0; \
+		fi; \
+		echo "  retry: quality=$$q produced $${bytes}B, over 5MB cap"; \
+	done; \
+	echo "FAIL: GIF exceeds 5MB even at quality 60" >&2; \
+	exit 1
 
-# Phase 4 plan 02: single-command ship umbrella. Refuses to complete unless
-# both encodes and both assertions pass.
+# Single-command ship umbrella. Refuses to complete unless both encodes and
+# both assertions pass.
 ship: mp4 gif
 	@echo ""
 	@echo "===================="
-	@echo "  SHIP READY"
+	@echo "  SHIP READY: $(SUBJECT)"
 	@echo "===================="
-	@echo "  MP4:  $$(du -h out/final.mp4 | cut -f1)  out/final.mp4"
-	@echo "  GIF:  $$(du -h out/final.gif | cut -f1)  out/final.gif"
-	@echo "  PNG:  $$(du -h out/final.png | cut -f1)  out/final.png"
+	@echo "  MP4:  $$(du -h $(SUBJECT_OUT)/final.mp4 | cut -f1)  $(SUBJECT_OUT)/final.mp4"
+	@echo "  GIF:  $$(du -h $(SUBJECT_OUT)/final.gif | cut -f1)  $(SUBJECT_OUT)/final.gif"
+	@echo "  PNG:  $$(du -h $(SUBJECT_OUT)/final.png | cut -f1)  $(SUBJECT_OUT)/final.png"
+
+# Build every subject that has an input under inputs/.
+# Discovers subjects by stripping extensions from inputs/*.{png,jpg,jpeg}.
+ship-all:
+	@subjects=$$(ls inputs/ 2>/dev/null | grep -E '\.(png|jpg|jpeg)$$' | grep -v -E '\.debug\.' | grep -v '^signature\.' | sed -E 's/\.(png|jpg|jpeg)$$//' | sort -u); \
+	for subj in $$subjects; do \
+		echo ""; \
+		echo "==== Building $$subj ===="; \
+		$(MAKE) ship SUBJECT=$$subj || exit 1; \
+	done
 
 clean:
 	rm -rf work/ target/
