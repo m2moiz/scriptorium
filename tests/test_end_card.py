@@ -148,10 +148,14 @@ def test_align_to_panel_is_render_uses_trace_bbox():
     panel_normal = end_card.align_to_panel(img, 540, 1080, target_fraction=0.70, is_render=False)
     # Render mode should produce a *larger* coral footprint in the output panel
     # because the bbox excludes the gray border, allowing more aggressive scale-up.
-    n_render = (np.abs(np.array(panel_render).astype(int) -
-                       np.array(end_card.TRACE_CORAL)).max(axis=-1) < 30).sum()
-    n_normal = (np.abs(np.array(panel_normal).astype(int) -
-                       np.array(end_card.TRACE_CORAL)).max(axis=-1) < 30).sum()
+    n_render = (
+        np.abs(np.array(panel_render).astype(int) - np.array(end_card.TRACE_CORAL)).max(axis=-1)
+        < 30
+    ).sum()
+    n_normal = (
+        np.abs(np.array(panel_normal).astype(int) - np.array(end_card.TRACE_CORAL)).max(axis=-1)
+        < 30
+    ).sum()
     assert n_render > n_normal, (
         f"render-mode coral count {n_render} should exceed generic-mode {n_normal}"
     )
