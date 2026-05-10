@@ -11,11 +11,13 @@ SUBJECT ?= batman
 SUBJECT_INPUT := $(or $(wildcard inputs/$(SUBJECT).png),$(wildcard inputs/$(SUBJECT).jpg),$(wildcard inputs/$(SUBJECT).jpeg))
 SUBJECT_OUT := out/$(SUBJECT)
 
-# Per-subject backend override. Default is rembg (learned U2Net). Set
-# SHIP_BACKEND_<subject> := threshold to fall back to Otsu segmentation for
-# subjects where rembg fragments — kept as a per-subject knob rather than a
-# global flag because the right choice varies with input style (photo vs.
-# flat-colored vector art).
+# Per-subject backend override. Default is rembg (learned U2Net). Stylized
+# cartoons with strong black outlines (Pikachu) work better with Otsu
+# threshold — rembg fragments the mask along thin color boundaries, leaving
+# the ears disconnected from the head and producing visible jump-segments
+# in the trace. Threshold respects the artist's outlines and produces a
+# single connected silhouette.
+SHIP_BACKEND_pikachu := threshold
 SHIP_BACKEND := $(or $(SHIP_BACKEND_$(SUBJECT)),rembg)
 
 build:
