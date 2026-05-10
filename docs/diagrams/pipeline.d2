@@ -1,0 +1,76 @@
+direction: right
+
+vars: {
+  d2-config: {
+    layout-engine: elk
+  }
+}
+
+preprocessor: Python preprocessor {
+  style: {
+    fill: "#FEF6E4"
+    stroke: "#172C66"
+  }
+
+  input: "image.png" {
+    shape: page
+    style.fill: "#FFFFFF"
+  }
+
+  segment: "rembg / threshold\nU2Net segmentation" {
+    style.fill: "#F3D2C1"
+  }
+
+  contour: "Contour + arc-length resample\nOpenCV + scipy" {
+    style.fill: "#F3D2C1"
+  }
+
+  fft: "FFT + sort by amplitude\nnumpy" {
+    style.fill: "#F3D2C1"
+  }
+
+  input -> segment
+  segment -> contour
+  contour -> fft
+}
+
+csv: "coeffs.csv\n(k, re, im)" {
+  shape: page
+  style: {
+    fill: "#F582AE"
+    stroke: "#172C66"
+    font-color: "#172C66"
+    bold: true
+  }
+}
+
+renderer: Rust renderer {
+  style: {
+    fill: "#FEF6E4"
+    stroke: "#172C66"
+  }
+
+  dft: "Inverse DFT eval\nnum-complex" {
+    style.fill: "#8BD3DD"
+  }
+
+  raster: "tiny-skia rasterizer\n1080 × 1080 PNG frames" {
+    style.fill: "#8BD3DD"
+  }
+
+  encode: "ffmpeg (libx264)\n+ gifski" {
+    style.fill: "#8BD3DD"
+  }
+
+  output: "final.mp4\nfinal.gif" {
+    shape: page
+    style.fill: "#FFFFFF"
+  }
+
+  dft -> raster
+  raster -> encode
+  encode -> output
+}
+
+preprocessor.fft -> csv: "write"
+csv -> renderer.dft: "read"

@@ -90,30 +90,11 @@ entirely.
 
 ## How it works
 
-```
-       Python preprocessor                Rust renderer
-       ───────────────────                ─────────────
+<p align="center">
+  <img src="docs/diagrams/pipeline.svg" alt="Pipeline: Python preprocessor writes coeffs.csv; Rust renderer reads it and produces MP4 + GIF" width="100%" />
+</p>
 
-   image.png                                          frame_0000.png
-       │                                                    ▲
-       ▼                                                    │
-   ┌───────────┐    ┌─────────────┐                   ┌──────────┐
-   │  rembg /  │───►│  contour +  │                   │  inverse │
-   │  threshold│    │  resample   │                   │  DFT eval│
-   └───────────┘    └─────────────┘                   └──────────┘
-                          │                                 ▲
-                          ▼                                 │
-                    ┌─────────────┐    coeffs.csv   ┌──────────────┐
-                    │ FFT, sort   │─────────────────►│ tiny-skia    │
-                    │ by amplitude│   (k, re, im)    │ rasterizer   │
-                    └─────────────┘                  └──────────────┘
-                                                            │
-                                                            ▼
-                                                     ffmpeg + gifski
-                                                            │
-                                                            ▼
-                                                   final.mp4, final.gif
-```
+<sub>Diagram source: <a href="docs/diagrams/pipeline.d2"><code>docs/diagrams/pipeline.d2</code></a> — rendered with <a href="https://d2lang.com">d2</a>.</sub>
 
 **Preprocessor** ([`preprocess/`](preprocess/)): rembg's U2Net separates
 subject from background; OpenCV traces the outer contour and stitches disjoint
