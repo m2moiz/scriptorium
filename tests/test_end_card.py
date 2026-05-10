@@ -38,7 +38,9 @@ def test_detect_subject_bbox_rgb_thresholded():
     img, expected = _make_subject_image()
     bbox = end_card.detect_subject_bbox(img)
     # Allow 5% tolerance (population threshold may trim a few border rows).
-    for got, exp, dim in zip(bbox, expected, [img.width, img.height, img.width, img.height]):
+    for got, exp, dim in zip(
+        bbox, expected, [img.width, img.height, img.width, img.height], strict=False
+    ):
         assert abs(got - exp) <= max(3, int(dim * 0.05)), (
             f"bbox component {got} not within tol of {exp}"
         )
@@ -86,7 +88,7 @@ def test_cubic_ease_in_endpoints():
     assert end_card.cubic_ease_in(1.0) == pytest.approx(1.0)
     # Monotonic
     vals = [end_card.cubic_ease_in(t) for t in np.linspace(0, 1, 10)]
-    assert all(b >= a for a, b in zip(vals, vals[1:]))
+    assert all(b >= a for a, b in zip(vals, vals[1:], strict=False))
 
 
 def test_bake_grain_correct_density():
@@ -264,7 +266,7 @@ def test_cubic_in_out_endpoints_and_midpoint():
 def test_cubic_in_out_monotonic_and_symmetric():
     vals = [end_card.cubic_in_out(t) for t in np.linspace(0, 1, 101)]
     # Monotonic non-decreasing
-    assert all(b >= a - 1e-12 for a, b in zip(vals, vals[1:]))
+    assert all(b >= a - 1e-12 for a, b in zip(vals, vals[1:], strict=False))
     # S-curve: slow at start, fast in middle, slow at end
     assert end_card.cubic_in_out(0.25) < 0.25
     assert end_card.cubic_in_out(0.75) > 0.75
