@@ -150,18 +150,23 @@ mp4-bare: final-render
 	@bash scripts/ffprobe_assert.sh $(SUBJECT_OUT)/final-bare.mp4
 	@echo "mp4-bare: $(SUBJECT_OUT)/final-bare.mp4 (35s, no endcard)"
 
-# README-bound GIF, 5MB-capped. gifski per-frame palette beats ffmpeg
-# single-palette quantization. Also copies to docs/screenshots/<subject>.gif
-# so the README always has a stable, committed filename.
+# README-bound GIF, 5MB-capped. Includes the main animation AND the 2s
+# side-by-side end-card so the looped GIF tells the whole story (input →
+# reconstruction → comparison) without needing the MP4.
 #
-# Quality ladder: 80 → 70 → 60. Batman fits at 80 (~4.7MB); subjects with more
-# visual complexity (Pikachu, Kim Possible) need lower quality to stay under
-# the 5MB README embed cap. Step down automatically until the size assertion
-# passes; bail if even quality 60 can't fit.
+# Encoding notes:
+# - gifski per-frame palette beats ffmpeg single-palette quantization
+# - Quality ladder 80→70→60→50 steps down until the file fits 5MB. Batman
+#   (low contour detail) fits at 80; Pikachu (high contour detail + zigzag
+#   tail) needs 70 or lower.
 gif: final-render
 	@mkdir -p docs/screenshots
-	@for q in 80 70 60; do \
-		gifski --width 600 --fps 30 --quality $$q -o $(SUBJECT_OUT)/final.gif $(SUBJECT_OUT)/frames/*.png 2>/dev/null; \
+	@gif_inputs="$(SUBJECT_OUT)/frames/*.png"; \
+	if ls $(SUBJECT_OUT)/endcard-frames/*.png >/dev/null 2>&1; then \
+		gif_inputs="$$gif_inputs $(SUBJECT_OUT)/endcard-frames/*.png"; \
+	fi; \
+	for q in 80 70 60 50; do \
+		gifski --width 600 --fps 30 --quality $$q -o $(SUBJECT_OUT)/final.gif $$gif_inputs 2>/dev/null; \
 		bytes=$$(wc -c < $(SUBJECT_OUT)/final.gif | tr -d ' '); \
 		if [ "$$bytes" -le 5242880 ]; then \
 			echo "gif: $(SUBJECT_OUT)/final.gif ($$(du -h $(SUBJECT_OUT)/final.gif | cut -f1), gifski --quality $$q)"; \
@@ -171,7 +176,7 @@ gif: final-render
 		fi; \
 		echo "  retry: quality=$$q produced $${bytes}B, over 5MB cap"; \
 	done; \
-	echo "FAIL: GIF exceeds 5MB even at quality 60" >&2; \
+	echo "FAIL: GIF exceeds 5MB even at quality 50" >&2; \
 	exit 1
 
 # Single-command ship umbrella. Refuses to complete unless both encodes and
