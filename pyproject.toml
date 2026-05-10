@@ -1,0 +1,69 @@
+[project]
+name = "fourier-preprocess"
+version = "0.1.0"
+description = "Image -> Fourier coefficient CSV preprocessor for Fourier-Drawing"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.4.4,<3",
+    "opencv-python>=4.13.0.92,<5",
+    "scipy>=1.17.1,<2",
+    "Pillow>=12.2.0,<13",
+    "scikit-image>=0.26.0",
+]
+
+[project.optional-dependencies]
+rembg = ["rembg>=2.0.75", "onnxruntime>=1.18,<1.24"]
+birefnet = ["transformers>=4.40.0", "torch>=2.2.0", "torchvision", "timm"]
+sam2-coreml = ["coremltools>=7.0", "huggingface_hub>=0.24"]
+# To use Meta's official SAM2 weights+code, after installing this extra:
+#     uv pip install 'git+https://github.com/facebookresearch/sam2.git'
+# (Cannot be expressed as a pyproject git extra without dynamic deps; see plan 03-03.)
+sam2-meta = ["torch>=2.2.0"]
+clipseg = ["transformers>=4.40.0", "torch>=2.2.0"]
+all = [
+    "rembg>=2.0.75",
+    "onnxruntime>=1.18,<1.24",
+    "transformers>=4.40.0",
+    "torch>=2.2.0",
+    "torchvision",
+    "timm",
+    "coremltools>=7.0",
+    "huggingface_hub>=0.24",
+]
+
+[project.scripts]
+preprocess = "preprocess.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "ruff>=0.15.12",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# scripts/ has its own pyproject.toml + uv.lock and predates Phase 3; out of scope.
+extend-exclude = ["scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]  # line-length softened to warn-only via line-length=100 above
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+markers = [
+    "optional: tests requiring optional ML extras (skip by default)",
+]
+addopts = "-m 'not optional'"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["preprocess"]

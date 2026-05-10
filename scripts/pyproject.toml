@@ -1,0 +1,17 @@
+[project]
+name = "fourier-harness"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.4.4",
+    "onnxruntime>=1.18,<1.24",
+    "pillow>=12.2.0",
+    "rembg>=2.0.75",
+    "scipy>=1.17.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]

@@ -1,0 +1,19 @@
+[package]
+name = "fourier-drawing"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "fourier-drawing"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+num-complex = "0.4"
+serde = { version = "1", features = ["derive"] }
+tiny-skia = "0.12"
+
+[dev-dependencies]
+tempfile = "3"
