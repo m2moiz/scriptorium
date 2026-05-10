@@ -1,76 +1,159 @@
-direction: right
+# Fourier-Drawing pipeline diagram.
+# Render: d2 docs/diagrams/pipeline.d2 docs/diagrams/pipeline.svg
 
 vars: {
   d2-config: {
     layout-engine: elk
+    pad: 24
+    sketch: false
   }
 }
 
-preprocessor: Python preprocessor {
+# Vertical flow so the README uses page width for legibility instead
+# of cramming the whole story into one horizontal strip.
+direction: down
+
+classes: {
+  python: {
+    style: {
+      fill: "#FFF4CC"
+      stroke: "#7A6900"
+      stroke-width: 2
+      font-color: "#3A3200"
+    }
+  }
+  rust: {
+    style: {
+      fill: "#D6ECFF"
+      stroke: "#1F4F7A"
+      stroke-width: 2
+      font-color: "#0F2A40"
+    }
+  }
+  seam: {
+    style: {
+      fill: "#FFD6E0"
+      stroke: "#A02040"
+      stroke-width: 3
+      font-color: "#5A1020"
+      bold: true
+    }
+  }
+  io: {
+    style: {
+      fill: "#FFFFFF"
+      stroke: "#444444"
+      stroke-width: 2
+    }
+  }
+}
+
+# ────────── INPUT ──────────
+input: |md
+  ## Input image
+  PNG or JPG, any size.
+  Clean foreground (photo,
+  vector art, line drawing).
+| {class: io}
+
+# ────────── PYTHON HALF ──────────
+preprocess: Python preprocessor {
   style: {
-    fill: "#FEF6E4"
-    stroke: "#172C66"
+    fill: "#FFFDF0"
+    stroke: "#7A6900"
+    stroke-width: 2
+    font-color: "#3A3200"
+    bold: true
   }
 
-  input: "image.png" {
-    shape: page
-    style.fill: "#FFFFFF"
-  }
+  segment: |md
+    ### 1. Segment
+    **rembg** (U2Net) for photos,
+    **Otsu threshold** for flat-coloured
+    cartoons. Output: binary mask.
+  | {class: python}
 
-  segment: "rembg / threshold\nU2Net segmentation" {
-    style.fill: "#F3D2C1"
-  }
+  contour: |md
+    ### 2. Trace + resample
+    **OpenCV** extracts the outer contour,
+    stitches disjoint pieces with invisible
+    jump-segments, then **scipy** `splprep` /
+    `splev` resamples to **2,048 points**
+    uniformly along arc length — so the pen
+    moves at constant visual speed.
+  | {class: python}
 
-  contour: "Contour + arc-length resample\nOpenCV + scipy" {
-    style.fill: "#F3D2C1"
-  }
+  fft: |md
+    ### 3. FFT
+    **numpy** `fft.fft` over the 2,048
+    complex-valued points. Coefficients
+    are sorted by amplitude so the
+    largest contributors render first.
+  | {class: python}
 
-  fft: "FFT + sort by amplitude\nnumpy" {
-    style.fill: "#F3D2C1"
-  }
-
-  input -> segment
   segment -> contour
   contour -> fft
 }
 
-csv: "coeffs.csv\n(k, re, im)" {
-  shape: page
+# ────────── THE SEAM ──────────
+csv: |md
+  ## coeffs.csv
+  Schema: `k, re, im`
+  ~4,000 rows.
+  The whole interface between
+  the two halves.
+| {class: seam}
+
+# ────────── RUST HALF ──────────
+render: Rust renderer {
   style: {
-    fill: "#F582AE"
-    stroke: "#172C66"
-    font-color: "#172C66"
+    fill: "#F0F8FF"
+    stroke: "#1F4F7A"
+    stroke-width: 2
+    font-color: "#0F2A40"
     bold: true
   }
+
+  dft: |md
+    ### 4. Inverse DFT
+    Hand-rolled summation in
+    [`src/dft.rs`](../../src/dft.rs)
+    using **num-complex**. Evaluated
+    1,025× per frame: once for the
+    pen tip, 1,024× for the trailing
+    tail.
+  | {class: rust}
+
+  raster: |md
+    ### 5. Rasterize
+    **tiny-skia** paints the epicycle
+    chain + trace onto a 1080×1080
+    canvas. Pure-Rust software
+    renderer — no GPU, no Skia C++.
+  | {class: rust}
+
+  encode: |md
+    ### 6. Encode
+    **ffmpeg** → `final.mp4` (libx264,
+    yuv420p, CRF 18). **gifski** →
+    `final.gif` with per-frame palette
+    (gated at 5MB for README embed).
+  | {class: rust}
+
+  dft -> raster: "1,050 frames"
+  raster -> encode: "PNG sequence"
 }
 
-renderer: Rust renderer {
-  style: {
-    fill: "#FEF6E4"
-    stroke: "#172C66"
-  }
+# ────────── OUTPUT ──────────
+output: |md
+  ## Output
+  `final.mp4` — 37s, ~6 MB
+  `final.gif` — 37s, &lt;5 MB
+  Looped: animation + side-by-side comparison.
+| {class: io}
 
-  dft: "Inverse DFT eval\nnum-complex" {
-    style.fill: "#8BD3DD"
-  }
-
-  raster: "tiny-skia rasterizer\n1080 × 1080 PNG frames" {
-    style.fill: "#8BD3DD"
-  }
-
-  encode: "ffmpeg (libx264)\n+ gifski" {
-    style.fill: "#8BD3DD"
-  }
-
-  output: "final.mp4\nfinal.gif" {
-    shape: page
-    style.fill: "#FFFFFF"
-  }
-
-  dft -> raster
-  raster -> encode
-  encode -> output
-}
-
-preprocessor.fft -> csv: "write"
-csv -> renderer.dft: "read"
+# ────────── EDGES ──────────
+input -> preprocess.segment
+preprocess.fft -> csv: "write"
+csv -> render.dft: "read"
+render.encode -> output
