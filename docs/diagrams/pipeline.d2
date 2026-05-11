@@ -4,156 +4,75 @@
 vars: {
   d2-config: {
     layout-engine: elk
-    pad: 24
-    sketch: false
+    pad: 40
+    sketch: true
+    theme-id: 300
   }
 }
 
-# Vertical flow so the README uses page width for legibility instead
-# of cramming the whole story into one horizontal strip.
+# Outer flow is top-to-bottom (compact in height because each container
+# arranges its stages left-to-right internally). Five rows total:
+#   1. Input image
+#   2. Python preprocessor (4 stages, horizontal)
+#   3. coeffs.csv (the seam)
+#   4. Rust renderer (3 stages, horizontal)
+#   5. Output files
+
 direction: down
 
-classes: {
-  python: {
-    style: {
-      fill: "#FFF4CC"
-      stroke: "#7A6900"
-      stroke-width: 2
-      font-color: "#3A3200"
-    }
-  }
-  rust: {
-    style: {
-      fill: "#D6ECFF"
-      stroke: "#1F4F7A"
-      stroke-width: 2
-      font-color: "#0F2A40"
-    }
-  }
-  seam: {
-    style: {
-      fill: "#FFD6E0"
-      stroke: "#A02040"
-      stroke-width: 3
-      font-color: "#5A1020"
-      bold: true
-    }
-  }
-  io: {
-    style: {
-      fill: "#FFFFFF"
-      stroke: "#444444"
-      stroke-width: 2
-    }
-  }
-}
-
-# ────────── INPUT ──────────
-input: |md
-  ## Input image
-  PNG or JPG, any size.
-  Clean foreground (photo,
-  vector art, line drawing).
-| {class: io}
-
-# ────────── PYTHON HALF ──────────
-preprocess: Python preprocessor {
+img: "input image\nphoto, drawing, or vector art —\nany image with a clear foreground" {
+  shape: rectangle
+  width: 320
   style: {
-    fill: "#FFFDF0"
+    fill: "#FFF4CC"
     stroke: "#7A6900"
     stroke-width: 2
-    font-color: "#3A3200"
-    bold: true
   }
-
-  segment: |md
-    ### 1. Segment
-    **rembg** (U2Net) for photos,
-    **Otsu threshold** for flat-coloured
-    cartoons. Output: binary mask.
-  | {class: python}
-
-  contour: |md
-    ### 2. Trace + resample
-    **OpenCV** extracts the outer contour,
-    stitches disjoint pieces with invisible
-    jump-segments, then **scipy** `splprep` /
-    `splev` resamples to **2,048 points**
-    uniformly along arc length — so the pen
-    moves at constant visual speed.
-  | {class: python}
-
-  fft: |md
-    ### 3. FFT
-    **numpy** `fft.fft` over the 2,048
-    complex-valued points. Coefficients
-    are sorted by amplitude so the
-    largest contributors render first.
-  | {class: python}
-
-  segment -> contour
-  contour -> fft
 }
 
-# ────────── THE SEAM ──────────
-csv: |md
-  ## coeffs.csv
-  Schema: `k, re, im`
-  ~4,000 rows.
-  The whole interface between
-  the two halves.
-| {class: seam}
+python: Python preprocessor {
+  grid-columns: 4
+  grid-gap: 30
+  remove_bg: "rembg / Otsu\nremove background\n→ silhouette mask" {shape: rectangle}
+  contour: "OpenCV\ntrace outline\n→ ordered points" {shape: rectangle}
+  resample: "scipy\nuniform arc-length\n→ 2,048 points" {shape: rectangle}
+  fft: "numpy\nFFT, sort\n→ 4,096 coeffs" {shape: rectangle}
+}
 
-# ────────── RUST HALF ──────────
-render: Rust renderer {
+csv: "coeffs.csv  ·  k, re, im  ·  ~4,000 rows" {
+  shape: cylinder
+  width: 400
+  height: 110
   style: {
-    fill: "#F0F8FF"
-    stroke: "#1F4F7A"
-    stroke-width: 2
-    font-color: "#0F2A40"
+    fill: "#F2C14E"
+    stroke: "#5C3D00"
+    stroke-width: 3
     bold: true
   }
-
-  dft: |md
-    ### 4. Inverse DFT
-    Hand-rolled summation in
-    [`src/dft.rs`](../../src/dft.rs)
-    using **num-complex**. Evaluated
-    1,025× per frame: once for the
-    pen tip, 1,024× for the trailing
-    tail.
-  | {class: rust}
-
-  raster: |md
-    ### 5. Rasterize
-    **tiny-skia** paints the epicycle
-    chain + trace onto a 1080×1080
-    canvas. Pure-Rust software
-    renderer — no GPU, no Skia C++.
-  | {class: rust}
-
-  encode: |md
-    ### 6. Encode
-    **ffmpeg** → `final.mp4` (libx264,
-    yuv420p, CRF 18). **gifski** →
-    `final.gif` with per-frame palette
-    (gated at 5MB for README embed).
-  | {class: rust}
-
-  dft -> raster: "1,050 frames"
-  raster -> encode: "PNG sequence"
 }
 
-# ────────── OUTPUT ──────────
-output: |md
-  ## Output
-  `final.mp4` — 37s, ~6 MB
-  `final.gif` — 37s, &lt;5 MB
-  Looped: animation + side-by-side comparison.
-| {class: io}
+rust: Rust renderer {
+  grid-columns: 3
+  grid-gap: 30
+  dft: "num-complex\ninverse DFT\n→ trace position" {shape: rectangle}
+  raster: "tiny-skia\n1080×1080 frames\n→ PNG sequence" {shape: rectangle}
+  encode: "ffmpeg + gifski\nencode + size-gate\n→ 37s clip" {shape: rectangle}
+}
 
-# ────────── EDGES ──────────
-input -> preprocess.segment
-preprocess.fft -> csv: "write"
-csv -> render.dft: "read"
-render.encode -> output
+out: "output\nfinal.mp4  ·  final.gif\n(37s, animation + comparison)" {
+  shape: rectangle
+  width: 320
+  style: {
+    fill: "#FFF4CC"
+    stroke: "#7A6900"
+    stroke-width: 2
+  }
+}
+
+# Container-to-container edges only — never connect to inner nodes,
+# because d2 routes those through the container's title bar and the
+# arrow visibly pierces it.
+img -> python
+python -> csv: "write"
+csv -> rust: "read"
+rust -> out
