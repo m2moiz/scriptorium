@@ -7,16 +7,16 @@
 
 Draws any silhouette with rotating arrows. Math made visible.
 
-<table>
+<table width="100%">
   <tr>
-    <td align="center"><b>Batman</b></td>
-    <td align="center"><b>Pikachu</b></td>
-    <td align="center"><b>Shego</b></td>
+    <td align="center" width="33%"><b>Batman</b></td>
+    <td align="center" width="33%"><b>Pikachu</b></td>
+    <td align="center" width="33%"><b>Shego</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/batman.gif" width="300" alt="Batman silhouette traced by Fourier epicycles" /></td>
-    <td><img src="docs/screenshots/pikachu.gif" width="300" alt="Pikachu silhouette traced by Fourier epicycles" /></td>
-    <td><img src="docs/screenshots/shego.gif" width="300" alt="Shego silhouette traced by Fourier epicycles" /></td>
+    <td width="33%"><img src="docs/screenshots/batman.gif" width="100%" alt="Batman silhouette traced by Fourier epicycles" /></td>
+    <td width="33%"><img src="docs/screenshots/pikachu.gif" width="100%" alt="Pikachu silhouette traced by Fourier epicycles" /></td>
+    <td width="33%"><img src="docs/screenshots/shego.gif" width="100%" alt="Shego silhouette traced by Fourier epicycles" /></td>
   </tr>
 </table>
 
