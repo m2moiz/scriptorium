@@ -1,7 +1,7 @@
 [project]
 name = "fourier-preprocess"
 version = "0.1.0"
-description = "Image -> Fourier coefficient CSV preprocessor for Fourier-Drawing"
+description = "Image -> Fourier coefficient CSV preprocessor"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=2.4.4,<3",

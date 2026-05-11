@@ -1,11 +1,12 @@
-# Fourier-Drawing
+# Scriptorium
 
-[![CI](https://github.com/m2moiz/Fourier-Drawing/actions/workflows/ci.yml/badge.svg)](https://github.com/m2moiz/Fourier-Drawing/actions/workflows/ci.yml)
+[![CI](https://github.com/m2moiz/scriptorium/actions/workflows/ci.yml/badge.svg)](https://github.com/m2moiz/scriptorium/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/rust-2024-orange.svg)](https://www.rust-lang.org/)
 [![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Draws any silhouette with rotating arrows. Math made visible.
+A small scribe of curves. Silhouettes drawn by 4,096 rotating arrows — math
+made visible, one frame at a time.
 
 <table width="100%">
   <tr>
